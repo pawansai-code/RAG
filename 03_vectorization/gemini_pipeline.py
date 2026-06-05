@@ -25,13 +25,8 @@ sentence_transformer_ef = embedding_functions.SentenceTransformerEmbeddingFuncti
 # ==========================================
 # 4. MAIN PIPELINE
 # ==========================================
-def process_csv_to_vectordb(input_csv, db_directory, collection_name):
-    print(f"[*] Starting 100% Gemini Pipeline for: {input_csv}")
-    
-    # Read the Raw CSV
-    df = pd.read_csv(input_csv)
-    column_names = df.columns.tolist()
-    total_rows = len(df)
+def process_csv_to_vectordb(input_path, db_directory, collection_name):
+    print(f"[*] Starting Local Pipeline for CSV(s) in: {input_path}")
     
     # Setup Vector Database with the local Sentence Transformer embedding function
     chroma_client = chromadb.PersistentClient(path=db_directory)
@@ -41,47 +36,50 @@ def process_csv_to_vectordb(input_csv, db_directory, collection_name):
         embedding_function=sentence_transformer_ef
     )
     
-    documents = []
-    metadata_list = []
-    ids = []
+    import glob
+    if os.path.isdir(input_path):
+        csv_files = glob.glob(os.path.join(input_path, "*.csv"))
+    else:
+        csv_files = [input_path]
+        
+    if not csv_files:
+        print(f"    -> No CSV files found in {input_path}")
+        return
+
+    for file_path in csv_files:
+        print(f"[*] Processing {file_path}...")
+        df = pd.read_csv(file_path)
+        total_rows = len(df)
+        documents = []
+        metadata_list = []
+        ids = []
+        
+        filename = os.path.basename(file_path)
+        
+        print(f"[*] Enriching and formatting {total_rows} rows...")
+        for index, row in df.iterrows():
+            
+            # Dynamically format EVERY column into the embedding text
+            structured_text = "\\n".join([f"{col}: {val}" for col, val in row.items() if pd.notna(val)])
+            documents.append(structured_text.strip())
+            
+            # Extract base values safely for metadata
+            schema = str(row.get('schema_name', 'N/A'))
+            component = str(row.get('component_name', 'N/A'))
+            
+            metadata_list.append({"schema_name": schema, "component_name": component, "source_file": filename})
+            ids.append(f"{filename}_{index}")
+            
+        if documents:
+            print(f"[*] Sending {len(documents)} formatted rows for local vectorization...")
+            # This automatically calls the local embedding function
+            collection.add(
+                documents=documents,
+                metadatas=metadata_list,
+                ids=ids
+            )
     
-    print(f"[*] Enriching and formatting {total_rows} rows...")
-    for index, row in df.iterrows():
-        print(f"    -> Formatting Row {index + 1}/{total_rows} for embedding...")
-        
-        # Step A: Get Pre-computed AI Enrichment
-        purpose = str(row.get('purpose', 'Unknown purpose'))
-        tech_logic = str(row.get('technical_logic', 'Unknown logic'))
-        
-        # Step B: Extract base values safely
-        schema = str(row.get('schema_name', 'N/A'))
-        component = str(row.get('component_name', 'N/A'))
-        comp_type = str(row.get('component_type', 'N/A'))
-        
-        # Step C: Format for Embeddings
-        structured_text = f"""
-        Schema Name: {schema}
-        Component Name: {component}
-        Component Type: {comp_type}
-        Business Purpose: {purpose}
-        Technical Logic: {tech_logic}
-        """.strip()
-        
-        documents.append(structured_text)
-        metadata_list.append({"schema_name": schema, "component_name": component})
-        ids.append(f"{schema}_{component}_{index}")
-        
-        # No sleep needed here as generation is already done.
-        
-    print("[*] Sending formatted text for local vectorization...")
-    # This automatically calls the local embedding function
-    collection.add(
-        documents=documents,
-        metadatas=metadata_list,
-        ids=ids
-    )
-    
-    print(f"[SUCCESS] High-dimensional Gemini Vector Database built at '{db_directory}'")
+    print(f"[SUCCESS] High-dimensional Vector Database built at '{db_directory}'")
 
 def process_json_dir_to_vectordb(input_dir, db_directory, collection_name):
     import glob

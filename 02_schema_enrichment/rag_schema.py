@@ -54,40 +54,57 @@ def generate_nl_columns(row_data, column_names):
         print(f"Error generating content for row: {e}")
         return "Error generating text", "Error generating text"
 
-def enrich_schema(input_csv, output_csv):
-    print(f"Reading file: {input_csv}")
-    df = pd.read_csv(input_csv)
-    
-    purposes = []
-    technical_logics = []
-    
-    column_names = df.columns.tolist()
-    total_rows = len(df)
-    
-    print(f"Found {total_rows} rows. Starting enrichment process...")
-    
-    for index, row in df.iterrows():
-        print(f"Processing row {index + 1}/{total_rows}...")
+def enrich_schema(input_path, output_dir):
+    import glob
+    if os.path.isdir(input_path):
+        csv_files = glob.glob(os.path.join(input_path, "*.csv"))
+    else:
+        csv_files = [input_path]
         
-        row_dict = row.to_dict()
-        purpose, tech_logic = generate_nl_columns(row_dict, column_names)
+    if not csv_files:
+        print(f"No CSV files found in {input_path}")
+        return
         
-        purposes.append(purpose)
-        technical_logics.append(tech_logic)
+    if not os.path.exists(output_dir):
+        os.makedirs(output_dir)
+
+    for file_path in csv_files:
+        print(f"\n{'='*40}")
+        print(f"Reading file: {file_path}")
+        df = pd.read_csv(file_path)
         
-        # Short pause to stay under Groq rate limits
-        time.sleep(0.3) 
+        purposes = []
+        technical_logics = []
         
-    df['purpose'] = purposes
-    df['technical_logic'] = technical_logics
-    
-    df.to_csv(output_csv, index=False)
-    print(f"Successfully saved enriched schema to: {output_csv}")
+        column_names = df.columns.tolist()
+        total_rows = len(df)
+        
+        print(f"Found {total_rows} rows. Starting enrichment process...")
+        
+        for index, row in df.iterrows():
+            print(f"Processing row {index + 1}/{total_rows}...")
+            
+            row_dict = row.to_dict()
+            purpose, tech_logic = generate_nl_columns(row_dict, column_names)
+            
+            purposes.append(purpose)
+            technical_logics.append(tech_logic)
+            
+            # Short pause to stay under Groq rate limits
+            time.sleep(1.0) 
+            
+        df['purpose'] = purposes
+        df['technical_logic'] = technical_logics
+        
+        filename = os.path.basename(file_path)
+        output_csv = os.path.join(output_dir, f"enriched_{filename}")
+        df.to_csv(output_csv, index=False)
+        print(f"Successfully saved enriched schema to: {output_csv}")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Automate adding natural language columns to schema CSVs.")
-    parser.add_argument("-i", "--input", required=True, help="Path to the input CSV file")
-    parser.add_argument("-o", "--output", required=True, help="Path to save the enriched CSV file")
+    parser.add_argument("-i", "--input", required=True, help="Path to the input CSV file or directory")
+    parser.add_argument("-o", "--output", required=True, help="Path to save the enriched CSV files (directory)")
     
     args = parser.parse_args()
     enrich_schema(args.input, args.output)

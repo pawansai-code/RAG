@@ -17,7 +17,7 @@ env/
 .idea/
 
 # Database / Output files
-chroma_gemini_db/
-chroma_groq_db/
-sub-div/output/
+03_vectorization/chroma_gemini_db/
+03_vectorization/chroma_groq_db/
+01_sub_problem_generation/output/
 *_embeddings.json
