@@ -1,0 +1,23 @@
+# Environments
+.env
+.env.*
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.venv/
+venv/
+ENV/
+env/
+
+# IDEs
+.vscode/
+.idea/
+
+# Database / Output files
+chroma_gemini_db/
+chroma_groq_db/
+sub-div/output/
+*_embeddings.json
